@@ -1,14 +1,13 @@
-
 {
-  "name": "工程二課報帳管理平台",
-  "short_name": "工程二課報帳",
-  "description": "工程二課工程費用與報帳管理平台",
+  "name": "ㄚ貓報帳",
+  "short_name": "ㄚ貓報帳",
+  "description": "個人費用與憑證管理工具",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#ffffff",
-  "theme_color": "#1e293b",
+  "theme_color": "#14213d",
   "lang": "zh-TW",
   "icons": [
     {
