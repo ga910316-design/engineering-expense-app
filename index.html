@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>個人報帳管理</title>
+<style>
+:root{--bg:#f4f6fa;--card:#fff;--ink:#182230;--muted:#718096;--line:#e6eaf0;--accent:#2856c7;--accent2:#eaf0ff;--green:#16845b;--red:#c24141}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,"Noto Sans TC",sans-serif}
+header{background:#14213d;color:white;padding:22px max(20px,calc((100% - 1120px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand{font-size:20px;font-weight:750;letter-spacing:.03em}.sub{color:#c5d0e4;font-size:12px}
+main{max-width:1120px;margin:26px auto;padding:0 18px}.top{display:flex;justify-content:space-between;align-items:end;gap:12px;margin-bottom:18px;flex-wrap:wrap}
+h1{font-size:26px;margin:0 0 4px}.muted{color:var(--muted)}button,.btn{border:0;border-radius:10px;padding:10px 15px;font-weight:650;cursor:pointer;background:var(--accent);color:#fff}
+button.secondary{background:#edf1f7;color:#26344a}button.danger{background:#fff0f0;color:var(--red)}button:disabled{opacity:.5;cursor:not-allowed}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:18px 0}.stat,.panel{background:var(--card);border:1px solid var(--line);border-radius:15px;padding:17px;box-shadow:0 2px 8px #172b4d08}
+.stat label{color:var(--muted);font-size:13px}.stat strong{display:block;font-size:25px;margin-top:5px}.panel h2{font-size:17px;margin:0 0 14px}
+.layout{display:grid;grid-template-columns:360px 1fr;gap:16px;align-items:start}
+form{display:grid;gap:11px}label{font-size:13px;font-weight:650;color:#465367;display:block;margin-bottom:5px}
+input,select,textarea{width:100%;border:1px solid #d8dee8;border-radius:9px;padding:10px 11px;font:inherit;background:#fff;color:var(--ink)}
+textarea{min-height:72px;resize:vertical}.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.hint{font-size:12px;color:var(--muted)}
+.filters{display:flex;gap:9px;margin-bottom:12px;flex-wrap:wrap}.filters input,.filters select{max-width:190px}
+.tablewrap{overflow:auto}table{border-collapse:collapse;width:100%;min-width:590px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid var(--line);font-size:13px}th{color:var(--muted);font-weight:650;background:#fafbfd}
+.amount{font-weight:750;font-variant-numeric:tabular-nums}.tag{display:inline-block;background:#edf1f7;border-radius:99px;padding:3px 8px;font-size:11px}.empty{text-align:center;padding:35px;color:var(--muted)}
+.actions{display:flex;gap:6px}.actions button{padding:6px 9px;font-size:12px}.receipt-preview{max-width:100%;max-height:100px;display:block;border-radius:8px;margin-top:6px}
+footer{color:var(--muted);font-size:12px;text-align:center;padding:24px}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.stat:last-child{grid-column:span 2}}
+@media(max-width:520px){header{padding:16px 18px}.stats{gap:8px}.stat{padding:12px}.stat strong{font-size:20px}.row{grid-template-columns:1fr}.top h1{font-size:23px}}
+</style>
+
+<!-- PWA 基本設定 -->
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#1e293b">
+
+<!-- iPhone 主畫面設定 -->
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="工程二課報帳">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+
+</head>
+<body>
+<header><div><div class="brand">個人報帳管理</div><div class="sub">收支憑證・費用紀錄・快速匯出</div></div><div class="sub">個人版 · MVP</div></header>
+<main>
+<div class="top"><div><h1>報帳總覽</h1><div class="muted">集中管理日常支出與報帳憑證</div></div><button id="exportTop">匯出 Excel 相容 CSV</button></div>
+<section class="stats">
+<div class="stat"><label>本月報帳總額</label><strong id="monthTotal">$0</strong></div>
+<div class="stat"><label>累計報帳筆數</label><strong id="recordCount">0</strong></div>
+<div class="stat"><label>本年度報帳總額</label><strong id="yearTotal">$0</strong></div>
+</section>
+<div class="layout">
+<section class="panel">
+<h2 id="formTitle">新增報帳紀錄</h2>
+<form id="expenseForm">
+<input type="hidden" id="editId">
+<div class="row"><div><label for="date">報帳日期 *</label><input id="date" type="date" required></div><div><label for="category">費用類別 *</label><select id="category" required><option>交通費</option><option>油資</option><option>停車費</option><option>餐費</option><option>住宿費</option><option>採購費</option><option>工程雜支</option><option>其他費用</option></select></div></div>
+<div><label for="title">費用項目 *</label><input id="title" placeholder="例如：客戶拜訪停車費" required maxlength="80"></div>
+<div class="row"><div><label for="amount">金額（NT$）*</label><input id="amount" type="number" min="1" step="1" placeholder="0" required></div><div><label for="project">專案／用途</label><input id="project" placeholder="例如：2026A020"></div></div>
+<div><label for="vendor">店家／收款對象</label><input id="vendor" placeholder="店家名稱（選填）"></div>
+<div><label for="receipt">憑證照片</label><input id="receipt" type="file" accept="image/*"><div class="hint">可上傳發票、收據照片；資料儲存在目前瀏覽器。</div><div id="preview"></div></div>
+<div><label for="note">備註</label><textarea id="note" placeholder="補充說明（選填）"></textarea></div>
+<div class="row"><button type="submit" id="saveBtn">儲存報帳</button><button type="button" class="secondary" id="resetBtn">清空欄位</button></div>
+</form></section>
+<section class="panel"><h2>報帳明細</h2>
+<div class="filters"><input id="search" placeholder="搜尋項目／專案／店家"><select id="monthFilter"><option value="">所有月份</option></select><select id="categoryFilter"><option value="">所有類別</option><option>交通費</option><option>油資</option><option>停車費</option><option>餐費</option><option>住宿費</option><option>採購費</option><option>工程雜支</option><option>其他費用</option></select></div>
+<div class="tablewrap"><table><thead><tr><th>日期／項目</th><th>類別</th><th>專案</th><th>金額</th><th>憑證</th><th>操作</th></tr></thead><tbody id="records"></tbody></table><div id="empty" class="empty">目前沒有報帳紀錄，請從左側新增。</div></div>
+</section></div>
+</main><footer>資料目前僅儲存在此裝置的瀏覽器。請定期匯出備份；清除瀏覽器資料可能導致紀錄遺失。</footer>
+<script>
+const $=id=>document.getElementById(id), KEY='personal-expense-app-v1';
+let data=[];try{data=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){data=[]}
+let receiptData='';
+const today=new Date();$('date').value=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
+function money(n){return new Intl.NumberFormat('zh-TW',{style:'currency',currency:'TWD',maximumFractionDigits:0}).format(n)}
+function persist(){localStorage.setItem(KEY,JSON.stringify(data));render()}
+function escapeHtml(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function render(){
+ const now=new Date(),ym=now.toISOString().slice(0,7),yr=String(now.getFullYear());
+ $('monthTotal').textContent=money(data.filter(x=>x.date.startsWith(ym)).reduce((a,x)=>a+x.amount,0));
+ $('yearTotal').textContent=money(data.filter(x=>x.date.startsWith(yr)).reduce((a,x)=>a+x.amount,0));
+ $('recordCount').textContent=data.length;
+ const months=[...new Set(data.map(x=>x.date.slice(0,7)))].sort().reverse();
+ const mf=$('monthFilter'),old=mf.value;mf.innerHTML='<option value="">所有月份</option>'+months.map(m=>`<option>${m}</option>`).join('');mf.value=months.includes(old)?old:'';
+ const q=$('search').value.trim().toLowerCase(),m=mf.value,c=$('categoryFilter').value;
+ const rows=data.filter(x=>(!q||[x.title,x.project,x.vendor,x.note].join(' ').toLowerCase().includes(q))&&(!m||x.date.startsWith(m))&&(!c||x.category===c)).sort((a,b)=>b.date.localeCompare(a.date));
+ $('records').innerHTML=rows.map(x=>`<tr><td><b>${escapeHtml(x.date)}</b><br>${escapeHtml(x.title)}</td><td><span class="tag">${escapeHtml(x.category)}</span></td><td>${escapeHtml(x.project||'—')}</td><td class="amount">${money(x.amount)}</td><td>${x.receipt?'<span class="tag">已附照片</span>':'—'}</td><td><div class="actions"><button class="secondary" onclick="editRecord('${x.id}')">編輯</button><button class="danger" onclick="deleteRecord('${x.id}')">刪除</button></div></td></tr>`).join('');
+ $('empty').style.display=rows.length?'none':'block';
+}
+function clearForm(){ $('expenseForm').reset();$('editId').value='';$('date').value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);receiptData='';$('preview').innerHTML='';$('formTitle').textContent='新增報帳紀錄';$('saveBtn').textContent='儲存報帳'}
+$('receipt').addEventListener('change',e=>{const f=e.target.files[0];if(!f){receiptData='';$('preview').innerHTML='';return}if(f.size>3*1024*1024){alert('照片請控制在 3MB 以內。');e.target.value='';return}const r=new FileReader();r.onload=()=>{receiptData=r.result;$('preview').innerHTML=`<img class="receipt-preview" src="${receiptData}" alt="憑證預覽">`};r.readAsDataURL(f)});
+$('expenseForm').addEventListener('submit',e=>{e.preventDefault();const id=$('editId').value||crypto.randomUUID();const old=data.find(x=>x.id===id);const item={id,date:$('date').value,category:$('category').value,title:$('title').value.trim(),amount:Number($('amount').value),project:$('project').value.trim(),vendor:$('vendor').value.trim(),note:$('note').value.trim(),receipt:receiptData||(old&&old.receipt)||''};if(!item.date||!item.title||!Number.isFinite(item.amount)||item.amount<=0)return alert('請確認必填欄位及金額。');const i=data.findIndex(x=>x.id===id);if(i>=0)data[i]=item;else data.push(item);persist();clearForm()});
+window.editRecord=id=>{const x=data.find(v=>v.id===id);if(!x)return;$('editId').value=x.id;$('date').value=x.date;$('category').value=x.category;$('title').value=x.title;$('amount').value=x.amount;$('project').value=x.project;$('vendor').value=x.vendor;$('note').value=x.note;receiptData=x.receipt||'';$('preview').innerHTML=receiptData?`<img class="receipt-preview" src="${receiptData}" alt="憑證預覽">`:'';$('formTitle').textContent='編輯報帳紀錄';$('saveBtn').textContent='更新紀錄';window.scrollTo({top:0,behavior:'smooth'})};
+window.deleteRecord=id=>{if(confirm('確定刪除此筆報帳紀錄？')){data=data.filter(x=>x.id!==id);persist();if($('editId').value===id)clearForm()}};
+$('resetBtn').onclick=clearForm;['search','monthFilter','categoryFilter'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change',render));
+function exportCSV(){const cols=['日期','費用類別','費用項目','金額(NT$)','專案／用途','店家／收款對象','備註','憑證'];const lines=[cols,...data.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(x=>[x.date,x.category,x.title,x.amount,x.project,x.vendor,x.note,x.receipt?'已附照片':'未附'])];const csv='\uFEFF'+lines.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='個人報帳明細_'+new Date().toISOString().slice(0,10)+'.csv';a.click();URL.revokeObjectURL(url)}
+$('exportTop').onclick=exportCSV;render();
+</script>
+<!-- PWA 離線功能註冊 -->
+<script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("./sw.js")
+        .then(function (registration) {
+          console.log("Service Worker 註冊成功", registration);
+        })
+        .catch(function (error) {
+          console.error("Service Worker 註冊失敗", error);
+        });
+    });
+  }
+</script>
+</body></html>
