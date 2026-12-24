@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "engineering-expense-v6";
+const CACHE_NAME = "engineering-expense-v7";
 
 const FILES_TO_CACHE = [
     "./index.html",
@@ -38,21 +38,48 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
-// 優先使用快取，沒有快取時才向網路取得
+
+// 網頁採網路優先，其他資源採快取優先
 self.addEventListener("fetch", (event) => {
-  if (event.request.method !== "GET") return;
+    if (event.request.method !== "GET") return;
 
-  const url = new URL(event.request.url);
+    const url = new URL(event.request.url);
 
-  if (url.origin !== self.location.origin) return;
+    if (url.origin !== self.location.origin) return;
 
-  event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) {
-        return cachedResponse;
-      }
+    event.respondWith((async () => {
+        const cache = await caches.open(CACHE_NAME);
 
-      return fetch(event.request);
-    })
-  );
+        // 網頁：優先取得最新版本
+        if (event.request.mode === "navigate") {
+            try {
+                const response = await fetch(event.request, {
+                    cache: "no-cache"
+                });
+
+                if (response.ok) {
+                    await cache.put(
+                        event.request,
+                        response.clone()
+                    );
+                }
+
+                return response;
+            } catch (error) {
+                return await cache.match(event.request)
+                    || await cache.match("./index.html")
+                    || Response.error();
+            }
+        }
+
+        // 其他資源：優先使用快取
+        const cachedResponse = await cache.match(event.request);
+
+        if (cachedResponse) {
+            return cachedResponse;
+        }
+
+        return fetch(event.request);
+    })());
 });
+
