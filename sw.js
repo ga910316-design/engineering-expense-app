@@ -1,11 +1,12 @@
 
-const CACHE_NAME = "engineering-expense-v2";
+const CACHE_NAME = "engineering-expense-v4";
 
 const FILES_TO_CACHE = [
-  "./index.html",
-  "./manifest.json",
-  "./icons/icon-192.png",
-  "./icons/icon-512.png"
+    "./index.html",
+    "./db.js",
+    "./manifest.json",
+    "./icons/icon-192.png",
+    "./icons/icon-512.png"
 ];
 
 // 第一次安裝時，將平台檔案存入快取
@@ -25,7 +26,10 @@ self.addEventListener("activate", (event) => {
     caches.keys().then((keys) => {
       return Promise.all(
         keys
-          .filter((key) => key !== CACHE_NAME)
+          .filter((key) =>
+    key.startsWith("engineering-expense-") &&
+    key !== CACHE_NAME
+)
           .map((key) => caches.delete(key))
       );
     })

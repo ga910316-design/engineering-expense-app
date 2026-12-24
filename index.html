@@ -64,13 +64,110 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:24px}
 <div class="tablewrap"><table><thead><tr><th>日期／項目</th><th>類別</th><th>專案</th><th>金額</th><th>憑證</th><th>操作</th></tr></thead><tbody id="records"></tbody></table><div id="empty" class="empty">目前沒有報帳紀錄，請從左側新增。</div></div>
 </section></div>
 </main><footer>資料目前僅儲存在此裝置的瀏覽器。請定期匯出備份；清除瀏覽器資料可能導致紀錄遺失。</footer>
+<script src="./db.js"></script>
 <script>
 const $=id=>document.getElementById(id), KEY='personal-expense-app-v1';
-let data=[];try{data=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){data=[]}
+let data = [];
 let receiptData='';
+
+// 憑證照片讀取狀態
+let receiptLoading = false;
+
 const today=new Date();$('date').value=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
 function money(n){return new Intl.NumberFormat('zh-TW',{style:'currency',currency:'TWD',maximumFractionDigits:0}).format(n)}
-function persist(){localStorage.setItem(KEY,JSON.stringify(data));render()}
+
+
+// 從 IndexedDB 讀取報帳資料
+async function loadExpenses() {
+
+    try {
+
+        const records = await getAllExpenses();
+
+        console.log("報帳介面資料載入成功", records.length, "筆");
+
+        return records;
+
+    } catch (error) {
+
+        console.error("報帳介面資料載入失敗", error);
+
+        throw error;
+    }
+}
+
+// 將報帳紀錄儲存至 IndexedDB
+async function saveExpenseRecord(expense, isEditing) {
+
+    try {
+
+        if (isEditing) {
+
+            await updateExpense(expense.id, expense);
+
+        } else {
+
+            await addExpense(expense);
+
+        }
+
+        console.log("報帳介面資料儲存成功");
+
+    } catch (error) {
+
+        console.error("報帳介面資料儲存失敗", error);
+
+        throw error;
+    }
+}
+
+// 從 IndexedDB 刪除報帳紀錄
+async function deleteExpenseRecord(id) {
+
+    try {
+
+        await deleteExpense(id);
+
+        console.log("報帳介面資料刪除成功");
+
+    } catch (error) {
+
+        console.error("報帳介面資料刪除失敗", error);
+
+        throw error;
+    }
+}
+
+// APP 啟動初始化
+let databaseReady = false;
+
+async function initializeApp() {
+
+    databaseReady = false;
+    $("saveBtn").disabled = true;
+
+    try {
+
+        await initializeExpenseDatabase();
+
+        data = await loadExpenses();
+
+        render();
+
+        databaseReady = true;
+        $("saveBtn").disabled = false;
+
+        console.log("報帳 APP 初始化完成");
+
+    } catch (error) {
+
+        console.error("報帳 APP 初始化失敗", error);
+
+        alert("資料庫載入失敗，請重新開啟 APP。");
+    }
+}
+
+
 function escapeHtml(s=''){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 function render(){
  const now=new Date(),ym=now.toISOString().slice(0,7),yr=String(now.getFullYear());
@@ -85,13 +182,212 @@ function render(){
  $('empty').style.display=rows.length?'none':'block';
 }
 function clearForm(){ $('expenseForm').reset();$('editId').value='';$('date').value=new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);receiptData='';$('preview').innerHTML='';$('formTitle').textContent='新增報帳紀錄';$('saveBtn').textContent='儲存報帳'}
-$('receipt').addEventListener('change',e=>{const f=e.target.files[0];if(!f){receiptData='';$('preview').innerHTML='';return}if(f.size>3*1024*1024){alert('照片請控制在 3MB 以內。');e.target.value='';return}const r=new FileReader();r.onload=()=>{receiptData=r.result;$('preview').innerHTML=`<img class="receipt-preview" src="${receiptData}" alt="憑證預覽">`};r.readAsDataURL(f)});
-$('expenseForm').addEventListener('submit',e=>{e.preventDefault();const id=$('editId').value||crypto.randomUUID();const old=data.find(x=>x.id===id);const item={id,date:$('date').value,category:$('category').value,title:$('title').value.trim(),amount:Number($('amount').value),project:$('project').value.trim(),vendor:$('vendor').value.trim(),note:$('note').value.trim(),receipt:receiptData||(old&&old.receipt)||''};if(!item.date||!item.title||!Number.isFinite(item.amount)||item.amount<=0)return alert('請確認必填欄位及金額。');const i=data.findIndex(x=>x.id===id);if(i>=0)data[i]=item;else data.push(item);persist();clearForm()});
-window.editRecord=id=>{const x=data.find(v=>v.id===id);if(!x)return;$('editId').value=x.id;$('date').value=x.date;$('category').value=x.category;$('title').value=x.title;$('amount').value=x.amount;$('project').value=x.project;$('vendor').value=x.vendor;$('note').value=x.note;receiptData=x.receipt||'';$('preview').innerHTML=receiptData?`<img class="receipt-preview" src="${receiptData}" alt="憑證預覽">`:'';$('formTitle').textContent='編輯報帳紀錄';$('saveBtn').textContent='更新紀錄';window.scrollTo({top:0,behavior:'smooth'})};
-window.deleteRecord=id=>{if(confirm('確定刪除此筆報帳紀錄？')){data=data.filter(x=>x.id!==id);persist();if($('editId').value===id)clearForm()}};
-$('resetBtn').onclick=clearForm;['search','monthFilter','categoryFilter'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change',render));
+
+// 憑證照片讀取及安全防護
+$('receipt').addEventListener('change', async e => {
+
+    const input = e.target;
+
+    if (!databaseReady || $('saveBtn').disabled || receiptLoading) {
+        input.value = '';
+        return;
+    }
+
+    const f = input.files[0];
+
+    if (!f) {
+        return;
+    }
+
+    if (f.size > 3 * 1024 * 1024) {
+        alert('照片請控制在 3MB 以內。');
+        input.value = '';
+        return;
+    }
+
+    receiptLoading = true;
+    input.disabled = true;
+
+    try {
+
+        const result = await new Promise((resolve, reject) => {
+
+            const r = new FileReader();
+
+            r.onload = () => resolve(r.result);
+
+            r.onerror = () => reject(r.error);
+
+            r.onabort = () => reject(new Error("照片讀取中斷"));
+
+            r.readAsDataURL(f);
+        });
+
+        receiptData = result;
+
+        $('preview').innerHTML =
+            `<img class="receipt-preview" src="${receiptData}" alt="憑證預覽">`;
+
+        console.log("憑證照片讀取成功");
+
+    } catch (error) {
+
+        console.error("憑證照片讀取失敗", error);
+
+        input.value = '';
+
+        alert("照片讀取失敗，請重新選取照片。");
+
+    } finally {
+
+        receiptLoading = false;
+        input.disabled = false;
+    }
+});
+
+
+// 儲存報帳：使用 IndexedDB
+$('expenseForm').addEventListener('submit', async e => {
+
+    e.preventDefault();
+
+if (!databaseReady || $('saveBtn').disabled) {
+    return;
+}
+
+if (receiptLoading) {
+    alert("憑證照片讀取中，請稍候再儲存。");
+    return;
+}
+
+    const isEditing = Boolean($('editId').value);
+    const id = $('editId').value || crypto.randomUUID();
+    const old = data.find(x => x.id === id);
+
+    const item = {
+        id,
+        date: $('date').value,
+        category: $('category').value,
+        title: $('title').value.trim(),
+        amount: Number($('amount').value),
+        project: $('project').value.trim(),
+        vendor: $('vendor').value.trim(),
+        note: $('note').value.trim(),
+        receipt: receiptData || (old && old.receipt) || ''
+    };
+
+    if (!item.date || !item.title ||
+        !Number.isFinite(item.amount) ||
+        item.amount <= 0) {
+
+        alert('請確認必填欄位及金額。');
+        return;
+    }
+
+    $('saveBtn').disabled = true;
+
+    try {
+
+        await saveExpenseRecord(item, isEditing);
+
+    } catch (error) {
+
+        console.error("儲存報帳失敗", error);
+        alert("儲存失敗，請稍後再試。");
+        $('saveBtn').disabled = false;
+        return;
+    }
+
+    try {
+
+        data = await loadExpenses();
+        render();
+        clearForm();
+
+    } catch (error) {
+
+        databaseReady = false;
+        console.error("畫面更新失敗", error);
+        alert("資料已儲存，但畫面更新失敗，請重新開啟 APP。");
+
+    } finally {
+
+        $('saveBtn').disabled = !databaseReady;
+    }
+});
+
+window.editRecord=id=>{if(!databaseReady || $('saveBtn').disabled || receiptLoading)return;const x=data.find(v=>v.id===id);if(!x)return;$('editId').value=x.id;$('date').value=x.date;$('category').value=x.category;$('title').value=x.title;$('amount').value=x.amount;$('project').value=x.project;$('vendor').value=x.vendor;$('note').value=x.note;receiptData=x.receipt||'';$('preview').innerHTML=receiptData?`<img class="receipt-preview" src="${receiptData}" alt="憑證預覽">`:'';$('formTitle').textContent='編輯報帳紀錄';$('saveBtn').textContent='更新紀錄';window.scrollTo({top:0,behavior:'smooth'})};
+
+// 刪除報帳：使用 IndexedDB
+window.deleteRecord = async id => {
+
+    if (!databaseReady || $('saveBtn').disabled || receiptLoading) {
+    return;
+}
+
+    if (!confirm('確定刪除此筆報帳紀錄？')) {
+        return;
+    }
+
+    $('saveBtn').disabled = true;
+
+    try {
+
+        await deleteExpenseRecord(id);
+
+    } catch (error) {
+
+        console.error("刪除報帳失敗", error);
+        alert("刪除失敗，請稍後再試。");
+        $('saveBtn').disabled = false;
+        return;
+    }
+
+    try {
+
+        data = await loadExpenses();
+        render();
+
+        if ($('editId').value === id) {
+            clearForm();
+        }
+
+    } catch (error) {
+
+        databaseReady = false;
+        console.error("畫面更新失敗", error);
+        alert("資料已刪除，但畫面更新失敗，請重新開啟 APP。");
+
+    } finally {
+
+        $('saveBtn').disabled = !databaseReady;
+    }
+};
+
+
+$('resetBtn').onclick = () => {
+
+   if (!databaseReady || $('saveBtn').disabled || receiptLoading) {
+    return;
+}
+
+    clearForm();
+};
+['search','monthFilter','categoryFilter'].forEach(id=>$(id).addEventListener(id==='search'?'input':'change',render));
 function exportCSV(){const cols=['日期','費用類別','費用項目','金額(NT$)','專案／用途','店家／收款對象','備註','憑證'];const lines=[cols,...data.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(x=>[x.date,x.category,x.title,x.amount,x.project,x.vendor,x.note,x.receipt?'已附照片':'未附'])];const csv='\uFEFF'+lines.map(row=>row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')).join('\r\n');const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='個人報帳明細_'+new Date().toISOString().slice(0,10)+'.csv';a.click();URL.revokeObjectURL(url)}
-$('exportTop').onclick=exportCSV;render();
+
+$('exportTop').onclick = () => {
+
+    if (!databaseReady || $('saveBtn').disabled) {
+        return;
+    }
+
+    exportCSV();
+};
+
+
+// 啟動 APP 並載入 IndexedDB 資料
+initializeApp();
 </script>
 <!-- PWA 離線功能註冊 -->
 <script>
@@ -107,4 +403,8 @@ $('exportTop').onclick=exportCSV;render();
     });
   }
 </script>
+
+
+
+
 </body></html>
