@@ -13,18 +13,21 @@ function addDays(day,n){const d=atTime(day,'12:00');d.setDate(d.getDate()+n);ret
 function defaultSettings(){return {enabled:false,mode:'interval',days:7,monthDay:'25',time:'17:30',nextDate:''}}
 function normalize(raw){const d=defaultSettings();if(!raw||typeof raw!=='object')return d;const num=Number(raw.days),m=String(raw.monthDay);return {enabled:raw.enabled===true,mode:raw.mode==='monthly'?'monthly':'interval',days:Number.isInteger(num)&&num>=1&&num<=365?num:d.days,monthDay:m==='last'||/^(?:[1-9]|1\d|2[0-8])$/.test(m)?m:d.monthDay,time:timeOK(raw.time)?raw.time:d.time,nextDate:validDay(raw.nextDate)?raw.nextDate:''}}
 function monthlyDate(y,m,day){const d=new Date(y,m+1,0,12);if(day!=='last')d.setDate(+day);return dateString(d)}
-function firstDate(settings,now=new Date()){
+function firstDate(settings,now=new Date(),includeCurrentMinute=true){
  const d=dateString(now);
+ // Saving at HH:mm:ss must include the selected HH:mm in that same minute.
+ const cutoff=includeCurrentMinute?new Date(now.getFullYear(),now.getMonth(),now.getDate(),now.getHours(),now.getMinutes(),0,0):now;
+ const isNext=day=>includeCurrentMinute?atTime(day,settings.time)>=cutoff:atTime(day,settings.time)>cutoff;
  if(settings.mode==='monthly'){
   const t=monthlyDate(now.getFullYear(),now.getMonth(),settings.monthDay);
-  return atTime(t,settings.time)>now?t:monthlyDate(now.getFullYear(),now.getMonth()+1,settings.monthDay);
+  return isNext(t)?t:monthlyDate(now.getFullYear(),now.getMonth()+1,settings.monthDay);
  }
- return atTime(d,settings.time)>now?d:addDays(d,1);
+ return isNext(d)?d:addDays(d,1);
 }
 function followingDate(settings,now=new Date()){
- const base=settings.nextDate;if(!validDay(base))return firstDate(settings,now);
+ const base=settings.nextDate;if(!validDay(base))return firstDate(settings,now,false);
  if(atTime(base,settings.time)>now)return base;
- if(settings.mode==='monthly')return firstDate(settings,now);
+ if(settings.mode==='monthly')return firstDate(settings,now,false);
  const delta=ordinal(dateString(now))-ordinal(base);
  let n=Math.max(1,Math.floor(delta/settings.days));
  let day=addDays(base,n*settings.days);
@@ -80,16 +83,47 @@ function updateTotals(t){
  $('reminderPopupOlder').hidden=!t.older.count;$('reminderPopupOlder').textContent='以前月份另有 '+t.older.count+' 筆 · '+money(t.older.amount);
  $('reminderPopupViewMonth').hidden=!t.current.count;
 }
+function displayPopup(t,test=false){
+ const d=$('reminderDialog');
+ if(document.querySelector('dialog[open]'))return false;
+ updateTotals(t);
+ $('reminderDialogTitle').textContent=test?'報帳提醒測試':'該整理報帳囉！';
+ $('reminderDialogCopy').textContent=test?'這是測試提醒，不會變更你的定期提醒時間。':'記得將尚未輸入 ERP 的費用及憑證整理完成。';
+ $('reminderDismiss').textContent=test?'關閉測試':'下次再提醒';
+ try{d.showModal();return true}catch{return false}
+}
+const systemText=t=>{$('reminderSystemStatus').textContent=t};
+function systemAvailable(){return Boolean(root.Notification&&typeof root.Notification.requestPermission==='function'&&root.navigator?.serviceWorker?.getRegistration)}
+async function showSystemNotification(t,test=false){
+ if(!systemAvailable()||root.Notification.permission!=='granted')return false;
+ const registration=await root.navigator.serviceWorker.getRegistration();
+ if(!registration?.active||typeof registration.showNotification!=='function')throw Error('通知服務尚未就緒');
+ const body=test?'手機通知測試成功。定期提醒時間維持不變。':('本月 '+t.current.count+' 筆待輸入 ERP（發票 '+t.current.invoices+' 筆）'+(t.older.count?'，以前月份另有 '+t.older.count+' 筆':'')+'。');
+ await registration.showNotification(test?'ㄚ貓報帳｜測試通知':'ㄚ貓報帳｜報帳提醒',{body,icon:new URL('./icons/icon-192.png',registration.scope).href,tag:test?'yamao-reminder-test':'yamao-reminder',data:{yamaoReminder:true}});
+ return true;
+}
+async function testSystemNotification(){
+ if(!systemAvailable()){systemText('此瀏覽器不支援手機通知，可使用 APP 內提醒或行事曆。');return}
+ const b=$('reminderSystemTest');b.disabled=true;
+ try{
+  // The permission request must start directly from this deliberate button press.
+  const permission=root.Notification.permission==='default'?await root.Notification.requestPermission():root.Notification.permission;
+  if(permission!=='granted'){systemText('通知尚未授權，請檢查手機通知設定；APP 內提醒仍可用。');return}
+  const sent=await showSystemNotification(summary(rows),true);
+  systemText(sent?'已送出測試通知，請查看通知中心。':'無法送出測試通知，請使用 APP 內提醒。');
+ }catch(e){systemText('手機通知未送出，請確認已從主畫面開啟 APP、通知權限及離線快取；APP 內提醒仍可用。')}
+ finally{b.disabled=false}
+}
 function tick(now=new Date()){
  if(!initialized||!ctx.isReady()||document.hidden)return;
  const t=summary(rows,now);updateTotals(t);showSchedule();
  if(!access||!settings.enabled||!validDay(settings.nextDate)||now<atTime(settings.nextDate,settings.time))return;
  if(!ctx.canInterrupt()||document.querySelector('dialog[open]'))return;
  if(!t.current.count&&!t.older.count){persist({...settings,nextDate:followingDate(settings,now)});showSchedule();return}
- const d=$('reminderDialog');
- try{d.showModal()}catch{return}
+ if(!displayPopup(t))return;
  // Advance only after a popup was displayed. Never modify expense records.
  persist({...settings,nextDate:followingDate(settings,now)});showSchedule();
+ showSystemNotification(t).catch(()=>{});
 }
 function enqueue(){clearTimeout(timer);timer=setTimeout(()=>tick(),100)}
 api.refresh=function(next){rows=Array.isArray(next)?next:[];if(initialized){updateTotals(summary(rows));enqueue()}};
@@ -104,8 +138,10 @@ api.setup=function(options){
   const next=normalize(raw);
   const same=settings.enabled&&next.enabled&&settings.mode===next.mode&&settings.time===next.time&&(next.mode==='interval'?settings.days===next.days:settings.monthDay===next.monthDay)&&validDay(settings.nextDate);
   next.nextDate=next.enabled?(same?settings.nextDate:firstDate(next)):'';
-  if(persist(next)){statusText(next.enabled?'提醒已儲存。'+frequency(next)+' '+next.time+'，下次 '+next.nextDate+'。':'已關閉定期提醒。');showSchedule();fillForm();enqueue()}
+  if(persist(next)){statusText(next.enabled?'提醒設定已儲存。':'已關閉定期提醒。');showSchedule();fillForm();enqueue()}
  });
+ $('reminderTest').addEventListener('click',()=>{if(ctx.isReady())displayPopup(summary(rows),true)});
+ $('reminderSystemTest').addEventListener('click',testSystemNotification);
  $('reminderCalendar').addEventListener('click',()=>{
   if(!settings.enabled||!access)return;
   const uid=root.crypto?.randomUUID?.()||'calendar-'+Date.now();
@@ -120,7 +156,7 @@ api.setup=function(options){
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)enqueue()});
  window.addEventListener('pageshow',enqueue);window.addEventListener('focus',enqueue);
  document.addEventListener('close',enqueue,true);
- setInterval(()=>tick(),30000);
+ setInterval(()=>tick(),1000*5);
  enqueue();
 };
 })(typeof window!=='undefined'?window:globalThis);
