@@ -133,7 +133,7 @@ $('updateBtn').onclick=async()=>{if(!navigator.onLine){toast('目前離線，無
 async function init(){try{await initializeExpenseDatabase();data=await getAllExpenses();extra=loadExtra();ready=true;clearForm();renderAll();setBusy(false)}catch(e){console.error(e);$('fatal').hidden=false;$('fatal').textContent='本機資料庫或設定載入失敗。請勿清除網站資料，重新開啟 App 或聯絡維護人員。';ready=false;setBusy(false)}setupSW()}
 try{window.YamaoReminder?.setup({
  isReady:()=>ready,
- canInterrupt:()=>ready&&!busy&&!photoBusy&&(page==='home'||page==='records'),
+ canInterrupt:()=>ready&&!busy&&!photoBusy&&(page==='home'||page==='records'||page==='settings'),
  openSettings:()=>{if(showPage('settings'))$('reminderSettingsPanel').scrollIntoView({block:'start'})},
  openPending:month=>{if(!checkReady()||!showPage('records'))return;$('search').value='';$('categoryFilter').value='';$('tripFilter').value='';$('statusFilter').value='pending';$('monthFilter').value=month;renderRecords()},
  download:downloadBlob

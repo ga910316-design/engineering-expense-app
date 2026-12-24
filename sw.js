@@ -1,5 +1,5 @@
 // A release-specific offline bundle; keep prior app's DB and storage untouched.
-const CACHE_NAME='engineering-expense-v2.0.6';
+const CACHE_NAME='engineering-expense-v2.0.9';
 const CORE=['./index.html','./db.js','./v2-core.js','./v2-app.js','./v2.css','./guide.js','./reminder.js','./guide-receipts.webp','./guide-scan.webp','./guide-organizer.webp','./libs/jsQR.js','./manifest.json','./icons/icon-192.png','./icons/icon-512.png'];
 self.addEventListener('install',event=>{
  event.waitUntil((async()=>{
@@ -21,4 +21,16 @@ self.addEventListener('fetch',event=>{
  }
  const core=CORE.map(p=>new URL(p,self.registration.scope).href);
  if(core.includes(u.href))event.respondWith(caches.open(CACHE_NAME).then(c=>c.match(r)).then(res=>res||fetch(r)));
+});
+
+// Local notification click only: focus the existing app or open its own scope.
+self.addEventListener('notificationclick',event=>{
+ if(!event.notification.data?.yamaoReminder)return;
+ event.notification.close();
+ event.waitUntil((async()=>{
+  const clients=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+  const app=clients.find(c=>c.url.startsWith(self.registration.scope));
+  if(app&&'focus'in app)return app.focus();
+  return self.clients.openWindow(self.registration.scope);
+ })());
 });
