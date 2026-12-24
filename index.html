@@ -24,6 +24,29 @@ textarea{min-height:72px;resize:vertical}.row{display:grid;grid-template-columns
 footer{color:var(--muted);font-size:12px;text-align:center;padding:24px}
 @media(max-width:850px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr}.stat:last-child{grid-column:span 2}}
 @media(max-width:520px){header{padding:16px 18px}.stats{gap:8px}.stat{padding:12px}.stat strong{font-size:20px}.row{grid-template-columns:1fr}.top h1{font-size:23px}}
+
+/* 手機版寬度修正 */
+@media (max-width: 850px) {
+    .layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .panel {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    .tablewrap {
+        width: 100%;
+        max-width: 100%;
+        overflow-x: auto;
+    }
+
+    input, select, textarea {
+        min-width: 0;
+        max-width: 100%;
+    }
+}
 </style>
 
 <!-- PWA 基本設定 -->
@@ -38,7 +61,11 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:24px}
 
 </head>
 <body>
-<header><div><div class="brand">個人報帳管理</div><div class="sub">收支憑證・費用紀錄・快速匯出</div></div><div class="sub">個人版 · MVP</div></header>
+<header><div><div class="brand">個人報帳管理</div><div class="sub">收支憑證・費用紀錄・快速匯出</div></div><div class="sub" style="text-align:right;">
+    個人版 - MVP
+    <br>
+    <span id="appVersion">V1.1.1</span>
+</div></header>
 <main>
 <div class="top"><div><h1>報帳總覽</h1><div class="muted">集中管理日常支出與報帳憑證</div></div><button id="exportTop">匯出 Excel 相容 CSV</button></div>
 <section class="stats">
