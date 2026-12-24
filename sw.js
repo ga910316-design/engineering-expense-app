@@ -1,6 +1,6 @@
 // A release-specific offline bundle; keep prior app's DB and storage untouched.
-const CACHE_NAME='engineering-expense-v2.0.2';
-const CORE=['./index.html','./db.js','./v2-core.js','./v2-app.js','./v2.css','./libs/jsQR.js','./manifest.json','./icons/icon-192.png','./icons/icon-512.png'];
+const CACHE_NAME='engineering-expense-v2.0.6';
+const CORE=['./index.html','./db.js','./v2-core.js','./v2-app.js','./v2.css','./guide.js','./reminder.js','./guide-receipts.webp','./guide-scan.webp','./guide-organizer.webp','./libs/jsQR.js','./manifest.json','./icons/icon-192.png','./icons/icon-512.png'];
 self.addEventListener('install',event=>{
  event.waitUntil((async()=>{
    const c=await caches.open(CACHE_NAME);
