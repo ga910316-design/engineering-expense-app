@@ -1,5 +1,5 @@
 
-const CACHE_NAME = "engineering-expense-v5";
+const CACHE_NAME = "engineering-expense-v6";
 
 const FILES_TO_CACHE = [
     "./index.html",

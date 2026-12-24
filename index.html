@@ -47,6 +47,24 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:24px}
         max-width: 100%;
     }
 }
+
+/* iPhone 日期欄位寬度修正 */
+@media (max-width: 850px) {
+    input[type="date"] {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        max-width: 100%;
+        box-sizing: border-box;
+        -webkit-appearance: none;
+        appearance: none;
+    }
+
+    input[type="date"]::-webkit-date-and-time-value {
+        text-align: left;
+    }
+}
+
 </style>
 
 <!-- PWA 基本設定 -->
@@ -64,7 +82,7 @@ footer{color:var(--muted);font-size:12px;text-align:center;padding:24px}
 <header><div><div class="brand">個人報帳管理</div><div class="sub">收支憑證・費用紀錄・快速匯出</div></div><div class="sub" style="text-align:right;">
     個人版 - MVP
     <br>
-    <span id="appVersion">V1.1.1</span>
+    <span id="appVersion">V1.1.2</span>
 </div></header>
 <main>
 <div class="top"><div><h1>報帳總覽</h1><div class="muted">集中管理日常支出與報帳憑證</div></div><button id="exportTop">匯出 Excel 相容 CSV</button></div>
