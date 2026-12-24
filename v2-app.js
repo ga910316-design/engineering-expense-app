@@ -31,6 +31,20 @@ function syncOptions(){
  $('projectList').replaceChildren(...extra.projects.map(p=>option(p.code,p.name)));
  $('siteList').replaceChildren(...extra.sites.map(s=>option(s,s)));$('workList').replaceChildren(...extra.works.map(s=>option(s,s)));
 }
+// Keep the colour and the text cue in sync, including auto-filled and edited values.
+function updateExpenseRequiredStatus(){
+ const form=$('expenseForm'),status=$('expenseRequiredStatus');
+ if(!form||!status)return;
+ const required=[...form.querySelectorAll('input[required],select[required],textarea[required]')];
+ const label=field=>{const node=form.querySelector('label[for="'+field.id+'"]');return (node?.textContent||field.id).replace(/\s*\*\s*$/,'').trim()};
+ const complete=field=>field.value.trim()!==''&&field.validity.valid;
+ const missing=required.filter(field=>!complete(field));
+ for(const field of required){field.classList.toggle('required-pending',!complete(field));field.classList.toggle('required-complete',complete(field))}
+ const optionalInvalid=[...form.elements].filter(field=>field.willValidate&&!field.required&&field.validity&&!field.validity.valid);
+ const allGood=!missing.length&&!optionalInvalid.length;
+ status.classList.toggle('complete',allGood);
+ status.textContent=missing.length?'必填欄位尚未完成：'+missing.map(label).join('、'):optionalInvalid.length?'必填欄位已完成；請確認 '+optionalInvalid.map(label).join('、')+' 的格式。':'必填欄位已完成，可儲存報帳。';
+}
 function showPage(next,force=false){
  if(!force&&page==='entry'&&(busy||photoBusy)){toast('請等候儲存或照片處理完成');return false}
  if(!force&&page==='entry'&&formDirty&&!confirm('尚未儲存的報帳內容將被捨棄，確定離開？'))return false;
@@ -38,18 +52,18 @@ function showPage(next,force=false){
  for(const p of document.querySelectorAll('.page'))p.hidden=p.id!==next;
  document.querySelectorAll('.bottom-nav [data-nav]').forEach(b=>b.classList.toggle('active',b.dataset.nav===next));
  if(next==='records')renderRecords();else if(next==='trips')renderTrips();else if(next==='settings')renderSettings();
- page=next;window.scrollTo(0,0);return true;
+ page=next;if(next==='entry')updateExpenseRequiredStatus();window.scrollTo(0,0);try{window.YamaoReminder?.check()}catch(e){console.warn(e)}return true;
 }
 function clearForm(trip=null){
  $('expenseForm').reset();editing=null;receiptData='';$('date').value=localDate();$('formTitle').textContent='新增報帳';$('saveBtn').textContent='儲存報帳';$('scanMessage').hidden=true;$('erpDetails').open=false;syncOptions();$('category').value='';$('tripId').value='';$('status').value='pending';
  if(trip){$('tripId').value=trip.id;applyTrip(trip,true)}
- renderPhoto();lastDefaultType='';lastDefaultAccount='';dateTouched=false;formDirty=false;
+ renderPhoto();lastDefaultType='';lastDefaultAccount='';dateTouched=false;formDirty=false;updateExpenseRequiredStatus();
 }
 function startEntry(scan=false,trip=null){
  if(!checkReady())return;if(page==='entry'&&formDirty&&!confirm('確定捨棄尚未儲存的內容，開始新增？'))return;
  returnPage=page==='entry'?'home':page;clearForm(trip);showPage('entry',true);if(scan)openScanner();
 }
-function applyTrip(t,force=false){if(!t)return;for(const [id,v] of Object.entries({date:t.date,projectCode:t.projectCode,projectName:t.projectName,site:t.site,work:t.work})){if(force||!$(id).value)$(id).value=v||''}formDirty=true}
+function applyTrip(t,force=false){if(!t)return;for(const [id,v] of Object.entries({date:t.date,projectCode:t.projectCode,projectName:t.projectName,site:t.site,work:t.work})){if(force||!$(id).value)$(id).value=v||''}formDirty=true;updateExpenseRequiredStatus()}
 function projectNameFor(code){return extra.projects.find(p=>p.code===code)?.name||''}
 function setProjectName(prefix=''){const code=$(prefix?'tripProjectCode':'projectCode'),name=$(prefix?'tripProjectName':'projectName'),n=projectNameFor(code.value.trim());if(n)name.value=n}
 function setCategoryDefaults(){const c=categories().find(c=>c.code===$('category').value),nextAccount=c?.account||'',nextType=c?.receiptType||'';if(!$('account').value||$('account').value===lastDefaultAccount)$('account').value=nextAccount;if(!$('receiptType').value||$('receiptType').value===lastDefaultType)$('receiptType').value=nextType;lastDefaultAccount=nextAccount;lastDefaultType=nextType}
@@ -64,20 +78,20 @@ function sorted(rows){return rows.slice().sort((a,b)=>str(b.date).localeCompare(
 function renderHome(){const d=localDate(),m=data.filter(x=>str(x.date).startsWith(d.slice(0,7))),y=data.filter(x=>str(x.date).startsWith(d.slice(0,4))),p=data.filter(x=>statusOf(x)==='pending');$('todayLabel').textContent=new Date().toLocaleDateString('zh-TW',{year:'numeric',month:'long',day:'numeric',weekday:'short'});$('monthTotal').textContent=money(sum(m));$('monthCount').textContent=m.length+' 筆報帳';$('yearTotal').textContent=money(sum(y));$('recordCount').textContent=data.length+' 筆';$('pendingTotal').textContent=money(sum(p));$('pendingCount').textContent=p.length+' 筆（全部月份）';const r=$('recent');r.replaceChildren(...sorted(data).slice(0,4).map(x=>renderRecord(x,true)));if(!data.length)emptyText(r,'尚無報帳紀錄，從掃描發票或手動新增開始。')}
 function filtered(){const q=trimmed('search').toLowerCase(),m=$('monthFilter').value,c=$('categoryFilter').value,s=$('statusFilter').value,t=$('tripFilter').value;return sorted(data.filter(x=>(!q||[x.title,x.project,x.projectCode,x.projectName,x.site,x.work,x.vendor,x.invoiceNo,x.sellerTaxId,x.note,x.erpNote].map(str).join(' ').toLowerCase().includes(q))&&(!m||str(x.date).startsWith(m))&&(!c||(x.categoryCode||'legacy:'+x.category)===c)&&(!s||statusOf(x)===s)&&(!t||x.tripId===t)))}
 function renderRecords(){const months=[...new Set(data.map(x=>str(x.date).slice(0,7)).filter(Boolean))].sort().reverse();fillSelect($('monthFilter'),months.map(m=>[m,m]),'全部月份');const rows=filtered();$('filterSummary').textContent=rows.length+' 筆 · '+money(sum(rows));const p=$('recordList');p.replaceChildren(...rows.map(x=>renderRecord(x)));if(!rows.length)emptyText(p,'沒有符合條件的報帳紀錄。')}
-function renderAll(){syncOptions();renderHome();renderRecords();renderTrips()}
+function renderAll(){syncOptions();renderHome();renderRecords();renderTrips();try{window.YamaoReminder?.refresh(data)}catch(e){console.warn(e)}}
 async function refresh(){data=await getAllExpenses();renderAll()}
 function editRecord(id){if(!checkReady())return;const x=data.find(x=>x.id===id);if(!x)return;if(page==='entry'&&formDirty&&!confirm('捨棄未儲存內容？'))return;returnPage=page==='entry'?'records':page;clearForm();editing=x;for(const f of [...textFields,...numericFields])if(f!=='category'&&$(f))$(f).value=x[f]??'';$('projectName').value=x.projectName??x.project??'';const c=x.categoryCode||'legacy:'+x.category;if(![...$('category').options].some(o=>o.value===c))$('category').append(option(c,categoryLabel(x)));$('category').value=c;$('status').value=statusOf(x);receiptData=x.receipt||'';renderPhoto();$('formTitle').textContent='編輯報帳';$('saveBtn').textContent='更新紀錄';formDirty=false;showPage('entry',true)}
 async function mutate(fn,success){if(!checkReady())return;setBusy(true);let committed=false;try{await fn();committed=true;await refresh();toast(success)}catch(e){fail(e,committed?'資料已儲存，但畫面更新失敗；請重新開啟 App。':'本機資料操作失敗，原資料未被主動清除。')}finally{setBusy(false)}}
 async function removeRecord(id){if(!checkReady()||!confirm('確定永久刪除這筆報帳及其憑證照片？'))return;await mutate(()=>deleteExpense(id),'已刪除報帳')}
 async function toggleStatus(id){const x=data.find(x=>x.id===id);if(!x)return;await mutate(()=>updateExpense(id,{status:statusOf(x)==='entered'?'pending':'entered',updatedAt:new Date().toISOString()}),'ERP 狀態已更新')}
 function showDetail(id){const x=data.find(x=>x.id===id);if(!x)return;const body=$('detailContent');body.replaceChildren(el('h3',x.title),el('p',money(x.amount),'record-money'));const dl=el('dl');for(const [label,value] of [['費用發生日期',x.date],['費用類別',categoryLabel(x)],['憑證類別',receiptTypes[x.receiptType]],['憑證日期',x.receiptDate],['發票憑證／號碼',x.invoiceNo],['賣方統一編號',x.sellerTaxId],['專案代號',x.projectCode],['專案名稱',x.projectName||x.project],['案場',x.site],['工作內容',x.work],['店家',x.vendor],['會計科目',x.account],['ERP 金額',x.erpAmount],['本幣未稅金額',x.netAmount],['本幣稅額',x.taxAmount],['ERP 備註',x.erpNote||createERPNote(x)],['補充說明',x.note],['ERP 狀態',statusOf(x)==='entered'?'已輸入':'待輸入']])if(value!==undefined&&value!==null&&value!=='')dl.append(el('dt',label),el('dd',str(value)));body.append(dl);if(photoOK(x.receipt)){const im=el('img',undefined,'receipt-img');im.src=x.receipt;im.alt='憑證照片';body.append(im)}else if(x.receipt)body.append(el('p','原憑證仍在資料庫，但此圖片格式無法安全預覽。','hint'));body.append(act('編輯這筆紀錄',()=>{$('detailDialog').close();editRecord(id)}));$('detailDialog').showModal()}
-$('expenseForm').onsubmit=async e=>{e.preventDefault();if(!checkReady())return;const x=currentFields();if(!validDate(x.date)||!x.title||!x.category||!Number.isFinite(x.amount)||x.amount<=0){alert('請正確填寫日期、類別、費用項目及總金額');return}if(x.receiptDate&&!validDate(x.receiptDate)){alert('憑證日期不正確');return}if(x.sellerTaxId&&!/^\d{8}$/.test(x.sellerTaxId)){alert('賣方統編須為 8 碼數字');return}if(x.netAmount!==null&&x.taxAmount!==null&&Math.abs(x.netAmount+x.taxAmount-x.amount)>.011&&!confirm('未稅金額加稅額與總金額不一致，仍要儲存？'))return;
+$('expenseForm').onsubmit=async e=>{e.preventDefault();updateExpenseRequiredStatus();if(!checkReady())return;const x=currentFields();if(!validDate(x.date)||!x.title||!x.category||!Number.isFinite(x.amount)||x.amount<=0){alert('請正確填寫日期、類別、費用項目及總金額');return}if(x.receiptDate&&!validDate(x.receiptDate)){alert('憑證日期不正確');return}if(x.sellerTaxId&&!/^\d{8}$/.test(x.sellerTaxId)){alert('賣方統編須為 8 碼數字');return}if(x.netAmount!==null&&x.taxAmount!==null&&Math.abs(x.netAmount+x.taxAmount-x.amount)>.011&&!confirm('未稅金額加稅額與總金額不一致，仍要儲存？'))return;
  const invoice=x.invoiceNo.replace(/[-\s]/g,'').toUpperCase();x.invoiceNo=invoice;if(invoice&&data.some(r=>r.id!==editing?.id&&str(r.invoiceNo).replace(/[-\s]/g,'').toUpperCase()===invoice)&&!confirm('已有相同憑證號碼，仍要儲存？'))return;
  if(numericFields.some(k=>x[k]!==null&&(!Number.isFinite(x[k])||x[k]<0))){alert('請確認進階金額與數量為非負數');return}x.id=editing?.id??uid();x.receipt=receiptData;x.project=x.projectName||x.projectCode||'';x.erpNote=x.erpNote||createERPNote(x);x.updatedAt=new Date().toISOString();x.createdAt=editing?.createdAt||x.updatedAt;setBusy(true);let committed=false;
  try{if(editing)await updateExpense(x.id,x);else await addExpense(x);committed=true;formDirty=false;await refresh();clearForm();showPage(returnPage==='settings'?'records':returnPage,true);toast('報帳已儲存')}catch(e){fail(e,committed?'資料已儲存，但畫面更新異常。請重新開啟 App，避免重複新增。':'儲存失敗，請確認裝置空間後再試。');if(committed){ready=false;formDirty=false}}finally{setBusy(false)}
 };
-$('expenseForm').addEventListener('input',()=>formDirty=true);$('date').addEventListener('input',()=>dateTouched=true);
-$('expenseForm').addEventListener('invalid',e=>{if($('erpDetails').contains(e.target))$('erpDetails').open=true},true);
+$('expenseForm').addEventListener('input',()=>{formDirty=true;updateExpenseRequiredStatus()});$('expenseForm').addEventListener('change',updateExpenseRequiredStatus);$('date').addEventListener('input',()=>dateTouched=true);
+$('expenseForm').addEventListener('invalid',e=>{if($('erpDetails').contains(e.target))$('erpDetails').open=true;updateExpenseRequiredStatus()},true);
 $('category').onchange=()=>{setCategoryDefaults();formDirty=true};$('projectCode').onchange=()=>setProjectName();$('tripId').onchange=()=>{const t=extra.trips.find(t=>t.id===$('tripId').value);if(t&&confirm('將行程的日期、專案、案場與工作內容帶入？'))applyTrip(t,true);formDirty=true};$('generateNote').onclick=()=>{$('erpNote').value=createERPNote(currentFields());formDirty=true};
 $('receipt').onchange=addPhoto;$('cameraPhoto').onchange=addPhoto;$('removePhoto').onclick=()=>{if(!photoBusy&&confirm('移除此筆憑證照片？儲存後生效。')){receiptData='';renderPhoto();formDirty=true}};
 $('resetBtn').onclick=()=>{if(checkReady()&&confirm('清空未儲存的報帳內容？'))clearForm()};$('cancelEntry').onclick=()=>showPage(returnPage);
@@ -94,7 +108,7 @@ function scanLoop(token,stamp){if(token!==scanToken||!scanStream||!$('scanDialog
 $('startCamera').onclick=async()=>{if(!navigator.mediaDevices?.getUserMedia){$('scannerStatus').textContent='目前環境無法開啟相機，請在 HTTPS 網站使用或選取照片。';return}stopCamera();const token=scanToken;$('startCamera').disabled=true;$('scanResult').hidden=true;scanData=null;scanPhoto='';$('scannerStatus').textContent='等待相機權限…';try{const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});if(token!==scanToken||!$('scanDialog').open){stream.getTracks().forEach(t=>t.stop());return}scanStream=stream;const v=$('scanVideo');v.srcObject=stream;v.hidden=false;$('scanPlaceholder').hidden=true;await v.play();if(token!==scanToken)return;$('scannerStatus').textContent='請將左側 QR Code 靠近畫面中央，保持清楚。';scanFrame=requestAnimationFrame(s=>scanLoop(token,s))}catch(e){if(token===scanToken){stopCamera();$('scannerStatus').textContent='無法啟動相機，請允許相機權限，或使用拍照／選圖辨識。'}}};
 async function scanFromFile(e){const f=e.target.files[0];e.target.value='';if(!f)return;stopCamera();const token=scanToken;scanData=null;scanPhoto='';$('scanResult').hidden=true;$('scannerStatus').textContent='正在辨識照片…';try{const im=await imageFromFile(f);if(token!==scanToken||!$('scanDialog').open)return;const c=imageCanvas(im,2000);let qr=readCanvas(c),parsed;try{parsed=parseInvoiceQR(qr?.data)}catch{}if(!parsed){const ctx=c.getContext('2d'),half=document.createElement('canvas');half.width=Math.ceil(c.width*.63);half.height=c.height;const h=half.getContext('2d',{willReadFrequently:true});h.drawImage(c,0,0,half.width,half.height,0,0,half.width,half.height);qr=readCanvas(half);try{parsed=parseInvoiceQR(qr?.data)}catch{}}if(!parsed)throw Error('沒有找到有效的電子發票左側 QR Code。請靠近、裁切左側 QR Code 或手動填寫。');presentScan(parsed,imageCanvas(im,1800).toDataURL('image/jpeg',.86))}catch(e){if(token===scanToken)$('scannerStatus').textContent=e.message||'辨識失敗，請重試。'}}
 $('scanFile').onchange=scanFromFile;$('scanCapture').onchange=scanFromFile;
-$('applyScan').onclick=()=>{if(!scanData)return;if(['invoiceNo','sellerTaxId','receiptDate','amount','netAmount','taxAmount'].some(k=>$(k).value)&&!confirm('掃描結果將更新既有發票、金額及稅額欄位。確定帶入？'))return;for(const k of ['invoiceNo','sellerTaxId','receiptDate','amount','netAmount','taxAmount'])$(k).value=scanData[k]??'';if(!editing&&!dateTouched&&!$('tripId').value)$('date').value=scanData.receiptDate;if(!$('receiptType').value)$('receiptType').value='1';if(scanPhoto&&!receiptData&&confirm('是否一併將辨識照片附為憑證？')){receiptData=scanPhoto;renderPhoto()}$('scanMessage').hidden=false;$('scanMessage').textContent='已帶入發票資訊。請確認日期、總金額、憑證類別與 ERP 稅額，再選費用類別並儲存。';formDirty=true;$('scanDialog').close()};
+$('applyScan').onclick=()=>{if(!scanData)return;if(['invoiceNo','sellerTaxId','receiptDate','amount','netAmount','taxAmount'].some(k=>$(k).value)&&!confirm('掃描結果將更新既有發票、金額及稅額欄位。確定帶入？'))return;for(const k of ['invoiceNo','sellerTaxId','receiptDate','amount','netAmount','taxAmount'])$(k).value=scanData[k]??'';if(!editing&&!dateTouched&&!$('tripId').value)$('date').value=scanData.receiptDate;if(!$('receiptType').value)$('receiptType').value='1';if(scanPhoto&&!receiptData&&confirm('是否一併將辨識照片附為憑證？')){receiptData=scanPhoto;renderPhoto()}$('scanMessage').hidden=false;$('scanMessage').textContent='已帶入發票資訊。請確認日期、總金額、憑證類別與 ERP 稅額，再選費用類別並儲存。';formDirty=true;updateExpenseRequiredStatus();$('scanDialog').close()};
 $('closeScan').onclick=()=>$('scanDialog').close();$('scanDialog').addEventListener('close',()=>{stopCamera();scanData=null;scanPhoto=''});document.addEventListener('visibilitychange',()=>{if(document.hidden&&$('scanDialog').open)stopCamera()});window.addEventListener('pagehide',stopCamera);
 // Trip metadata lives separately from the existing expense store; snapshots in each expense are retained.
 function saveExtra(next){writeExtra(next);extra=next;renderAll()}
@@ -117,4 +131,11 @@ let swRegistration;
 async function setupSW(){if(!('serviceWorker'in navigator)){$('updateInfo').textContent='此環境不支援離線安裝。';return}try{swRegistration=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});if(swRegistration.waiting)$('updateInfo').textContent='有新版本，請儲存資料後重新開啟 App。';swRegistration.addEventListener('updatefound',()=>{const w=swRegistration.installing;w?.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)$('updateInfo').textContent='新版快取已準備，請儲存後關閉所有 App／網頁再開啟。'})})}catch(e){console.error(e);$('updateInfo').textContent='離線快取安裝失敗；請在 HTTPS 或 localhost 網站重新載入。'}}
 $('updateBtn').onclick=async()=>{if(!navigator.onLine){toast('目前離線，無法檢查更新');return}try{await swRegistration?.update();$('updateInfo').textContent=swRegistration?.waiting?'新版已準備，請關閉所有 App／網頁再開啟。':'已提出更新檢查；新版本安裝後重新開啟。'}catch(e){$('updateInfo').textContent='更新檢查失敗，請稍後再試。'}};
 async function init(){try{await initializeExpenseDatabase();data=await getAllExpenses();extra=loadExtra();ready=true;clearForm();renderAll();setBusy(false)}catch(e){console.error(e);$('fatal').hidden=false;$('fatal').textContent='本機資料庫或設定載入失敗。請勿清除網站資料，重新開啟 App 或聯絡維護人員。';ready=false;setBusy(false)}setupSW()}
+try{window.YamaoReminder?.setup({
+ isReady:()=>ready,
+ canInterrupt:()=>ready&&!busy&&!photoBusy&&(page==='home'||page==='records'),
+ openSettings:()=>{if(showPage('settings'))$('reminderSettingsPanel').scrollIntoView({block:'start'})},
+ openPending:month=>{if(!checkReady()||!showPage('records'))return;$('search').value='';$('categoryFilter').value='';$('tripFilter').value='';$('statusFilter').value='pending';$('monthFilter').value=month;renderRecords()},
+ download:downloadBlob
+})}catch(e){console.warn('提醒功能啟動失敗',e)}
 init();

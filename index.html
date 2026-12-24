@@ -11,26 +11,33 @@
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
 <link rel="stylesheet" href="./v2.css">
 <title>ㄚ貓報帳</title>
+<script defer src="./guide.js"></script>
 </head>
 <body>
-<header><div class="header-inner"><div class="brand"><img src="./icons/icon-192.png" alt=""><div><b>ㄚ貓報帳</b><small>個人版</small></div></div><div class="header-right"><span id="connection"></span><small>V2.0.2</small></div></div></header>
+<header><div class="header-inner"><div class="brand"><img src="./icons/icon-192.png" alt=""><div><b>ㄚ貓報帳</b><small>個人版</small></div></div><div class="header-right"><span id="connection"></span><small>V2.0.6</small></div></div></header>
 <main>
 <div id="fatal" class="error" hidden></div>
 <section id="home" class="page">
  <div class="top"><div><div class="eyebrow" id="todayLabel"></div><h1>報帳總覽</h1></div><button class="secondary" data-nav="records">查看全部 →</button></div>
  <div class="hero"><div><span>本月費用總額</span><strong id="monthTotal">NT$0</strong><small id="monthCount">0 筆報帳</small></div><div class="hero-side"><span>待輸入 ERP</span><b id="pendingTotal">NT$0</b><small id="pendingCount">0 筆</small></div></div>
  <div class="stats"><div class="stat"><span>本年度合計</span><strong id="yearTotal">NT$0</strong></div><div class="stat"><span>累計報帳</span><strong id="recordCount">0 筆</strong></div></div>
+ <div class="panel reminder-panel" id="reminderHome" aria-label="每月報帳提醒">
+  <div class="reminder-head"><div><h2>本月待輸入 ERP</h2><p class="hint" id="reminderMonthLabel"></p></div><button type="button" class="text-button" id="reminderSettings">設定提醒</button></div>
+  <div class="reminder-metrics"><div><span>費用筆數</span><strong id="reminderMonthCount">—</strong></div><div><span>其中發票</span><strong id="reminderInvoiceCount">—</strong></div><div><span>費用總額</span><strong id="reminderMonthAmount">—</strong></div></div>
+  <p class="hint" id="reminderOlder" hidden><span id="reminderOlderText"></span></p>
+  <div class="reminder-footer"><span class="hint" id="reminderHomeStatus"></span><div><button type="button" class="text-button" id="reminderViewMonth">查看本月 →</button><button type="button" class="text-button" id="reminderViewAll" hidden>全部待輸入 →</button></div></div>
+ </div>
  <div class="quick"><button id="quickScan"><span class="quick-icon">▣</span><strong>掃描發票</strong><small>自動帶入憑證資訊</small></button><button id="quickAdd" class="secondary"><span class="quick-icon">＋</span><strong>手動新增</strong><small>快速記錄差旅支出</small></button></div>
- <div class="section-head"><h2>最近紀錄</h2><button class="text-button" data-nav="records">全部紀錄</button></div><div id="recent" class="records"></div>
+ <div class="guide-shortcuts"><button type="button" class="text-button" id="homeGuide">使用指南</button><button type="button" class="text-button" id="homeInstall">＋ 安裝至桌面</button></div><div class="section-head"><h2>最近紀錄</h2><button class="text-button" data-nav="records">全部紀錄</button></div><div id="recent" class="records"></div>
 </section>
 <section id="entry" class="page" hidden>
  <div class="top"><div><button class="text-button" id="cancelEntry">← 返回</button><h1 id="formTitle">新增報帳</h1></div><button id="scanBtn" class="secondary">▣ 掃描發票</button></div>
  <form id="expenseForm" autocomplete="off">
- <div class="panel"><h2>費用資訊</h2><div class="fields">
+ <div class="panel"><h2>費用資訊</h2><p class="required-legend"><span><i class="required-swatch pending" aria-hidden="true"></i> 必填未完成</span><span><i class="required-swatch complete" aria-hidden="true"></i> 必填已完成</span></p><div class="fields">
  <div><label for="date">費用發生日期 *</label><input id="date" type="date" required></div>
  <div><label for="amount">本幣總金額 (NT$) *</label><input id="amount" type="number" inputmode="decimal" min="0.01" step="0.01" placeholder="0" required></div>
  <div class="full"><label for="category">費用類別 *</label><select id="category" required></select></div>
- <div class="full"><label for="title">費用項目 *</label><input id="title" placeholder="例如：停車費、午餐、高鐵" required maxlength="80" list="titleList"><datalist id="titleList"><option>停車費</option><option>高鐵</option><option>台鐵</option><option>計程車</option><option>加油</option><option>住宿</option><option>餐費</option><option>出差補貼</option></datalist></div>
+ <div class="full"><label for="title">費用項目 *</label><input id="title" placeholder="例如：停車費、午餐、高鐵" required pattern=".*\S.*" maxlength="80" list="titleList"><datalist id="titleList"><option>停車費</option><option>高鐵</option><option>台鐵</option><option>計程車</option><option>加油</option><option>住宿</option><option>餐費</option><option>出差補貼</option></datalist></div>
  <div class="full"><label for="tripId">關聯出差行程（選填）</label><select id="tripId"><option value="">不關聯行程</option></select></div>
  <div><label for="projectCode">專案代號</label><input id="projectCode" list="projectList" placeholder="輸入或選擇代號"><datalist id="projectList"></datalist></div>
  <div><label for="projectName">專案名稱／用途</label><input id="projectName" placeholder="專案名稱或用途"></div>
@@ -59,19 +66,153 @@
  <div class="full"><label for="advanceNo">借支單別單號</label><input id="advanceNo"></div>
  </div></details>
  <div class="panel"><h2>報帳備註</h2><label for="note">補充說明</label><textarea id="note" rows="2" placeholder="例如：施工監工、臨時採購"></textarea><div class="section-head"><label for="erpNote">ERP 備註</label><button type="button" id="generateNote" class="text-button">重新產生</button></div><textarea id="erpNote" rows="2" placeholder="可自動產生，亦可手動修改"></textarea><label for="status">ERP 輸入狀態</label><select id="status"><option value="pending">待輸入</option><option value="entered">已輸入</option></select></div>
+ <p id="expenseRequiredStatus" class="required-status" role="status" aria-live="polite">請完成必填欄位。</p>
  <div class="form-actions"><button id="saveBtn" type="submit" disabled>儲存報帳</button><button type="button" class="secondary" id="resetBtn">清空</button></div>
  </form>
 </section>
 <section id="records" class="page" hidden><div class="top"><div><h1>報帳明細</h1><p class="muted" id="filterSummary"></p></div><button id="recordsAdd">＋ 新增</button></div><div class="panel filters"><input id="search" type="search" placeholder="搜尋案場、項目、發票、專案…"><div class="fields"><div><label for="monthFilter">月份</label><select id="monthFilter"><option value="">全部月份</option></select></div><div><label for="categoryFilter">類別</label><select id="categoryFilter"><option value="">全部類別</option></select></div><div><label for="statusFilter">ERP 狀態</label><select id="statusFilter"><option value="">全部</option><option value="pending">待輸入</option><option value="entered">已輸入</option></select></div><div><label for="tripFilter">出差行程</label><select id="tripFilter"><option value="">全部</option></select></div></div><button id="exportCSV" class="secondary">匯出目前篩選結果（ERP CSV）</button></div><div id="recordList" class="records"></div></section>
 <section id="trips" class="page" hidden><div class="top"><div><h1>出差行程</h1><p class="muted">同一天的工作與費用一起整理。</p></div><button id="newTrip">＋ 新增行程</button></div><form id="tripForm" class="panel" hidden><h2 id="tripTitle">新增行程</h2><div class="fields"><div><label for="tripDate">日期 *</label><input id="tripDate" type="date" required></div><div><label for="tripName">行程名稱 *</label><input id="tripName" required placeholder="例如：分行現勘"></div><div><label for="tripProjectCode">專案代號</label><input id="tripProjectCode" list="projectList"></div><div><label for="tripProjectName">專案名稱</label><input id="tripProjectName"></div><div><label for="tripSite">案場</label><input id="tripSite" list="siteList"></div><div><label for="tripWork">工作內容</label><input id="tripWork" list="workList"></div></div><div class="row"><button type="submit">儲存行程</button><button type="button" id="cancelTrip" class="secondary">取消</button></div></form><div id="tripList" class="records"></div></section>
-<section id="settings" class="page" hidden><h1>設定與備份</h1><div class="panel"><h2>常用資料</h2><p class="hint">僅保存在本裝置；不會同步至其他手機。</p><form id="settingsForm"><label for="projectSettings">專案清單（每行一筆，代號｜名稱）</label><textarea id="projectSettings" rows="4" placeholder="00000000｜非專案費用報銷"></textarea><label for="siteSettings">常用案場（每行一筆）</label><textarea id="siteSettings" rows="3"></textarea><label for="workSettings">常用工作內容（每行一筆）</label><textarea id="workSettings" rows="3"></textarea><button>儲存常用資料</button></form></div><div class="panel"><h2>自訂費用類別</h2><p class="hint">ERP 類別請以公司實際設定為準。原有內建類別保留。</p><form id="categoryForm"><div class="fields"><div><label for="customCode">費用類別代號 *</label><input id="customCode" required></div><div><label for="customName">類別名稱 *</label><input id="customName" required></div><div><label for="customAccount">會計科目</label><input id="customAccount"></div><div><label for="customReceiptType">預設憑證類別</label><select id="customReceiptType"><option value="">未指定</option><option value="1">1 發票</option><option value="2">2 憑證</option><option value="3">3 收據</option><option value="4">4 無憑證</option></select></div></div><button>新增類別</button></form><div id="customList"></div></div><div class="panel"><h2>本機備份</h2><p>完整 JSON 備份包含費用、照片、行程與常用資料。請儲存至安全位置；CSV 不含照片，不能取代備份。</p><div class="stack"><button id="backupBtn">下載完整備份</button><label class="file-button">匯入 JSON 備份（合併，不覆蓋）<input type="file" id="restoreFile" accept=".json,application/json"></label></div><p class="hint" id="storageInfo"></p></div><div class="panel"><h2>關於 App</h2><p>V2.0.2 測試版 · 個人本機 PWA</p><p class="hint">資料不會自動上傳，也不會自動送進 ERP。清除網站資料、系統回收儲存空間或更換裝置可能造成遺失。請定期備份。</p><button class="secondary" id="updateBtn">檢查 App 更新</button><p id="updateInfo" class="hint"></p></div></section>
+<section id="settings" class="page" hidden><h1>設定與備份</h1><div class="panel" id="reminderSettingsPanel"><h2>報帳提醒</h2>
+ <p class="hint">定期提醒自己整理票據、建立 ERP 單據。以手機當地日期及時間計算，僅在有待輸入紀錄時提示。發票筆數依憑證類別「發票」或標準發票號碼格式判定，按費用紀錄計數。</p>
+ <form id="reminderForm">
+  <label class="reminder-toggle" for="reminderEnabled"><input type="checkbox" id="reminderEnabled"> 啟用定期報帳提醒</label>
+  <label for="reminderMode">提醒週期</label><select id="reminderMode"><option value="interval">每隔指定天數</option><option value="monthly">每月固定日期</option></select>
+  <div class="fields"><div id="reminderIntervalField"><label for="reminderDays">每幾天提醒一次</label><input id="reminderDays" type="number" min="1" max="365" step="1" inputmode="numeric" value="7" required><p class="hint">例如 1 = 每天，7 = 每週，14 = 每兩週。</p></div>
+  <div id="reminderMonthlyField" hidden><label for="reminderMonthDay">每月提醒日</label><select id="reminderMonthDay"><option value="1">1 日</option><option value="2">2 日</option><option value="3">3 日</option><option value="4">4 日</option><option value="5">5 日</option><option value="6">6 日</option><option value="7">7 日</option><option value="8">8 日</option><option value="9">9 日</option><option value="10">10 日</option><option value="11">11 日</option><option value="12">12 日</option><option value="13">13 日</option><option value="14">14 日</option><option value="15">15 日</option><option value="16">16 日</option><option value="17">17 日</option><option value="18">18 日</option><option value="19">19 日</option><option value="20">20 日</option><option value="21">21 日</option><option value="22">22 日</option><option value="23">23 日</option><option value="24">24 日</option><option value="25">25 日</option><option value="26">26 日</option><option value="27">27 日</option><option value="28">28 日</option><option value="last">每月最後一天</option></select></div>
+  <div><label for="reminderTime">提醒時間</label><input id="reminderTime" type="time" value="17:30" required></div></div>
+  <p class="hint">每隔指定天數的首次提醒，從下一個設定時間開始。月底提醒會依當月天數調整。</p>
+  <button type="submit">儲存提醒設定</button>
+  <p class="notice" id="reminderSchedule"></p>
+  <p class="hint" id="reminderSaveStatus" role="status"></p>
+ </form>
+ <details class="reminder-calendar"><summary>手機鎖定或未開啟 App 時也想收到提醒？</summary><p class="hint">純本機 PWA 不保證背景定時通知；可將提醒加入手機行事曆，由手機系統通知。先儲存提醒設定，再下載行事曆檔（ICS）；若手機不能直接匯入，請依上方日期、時間及週期，在行事曆手動新增重複事件並設定通知。</p><button type="button" class="secondary" id="reminderCalendar" disabled>下載行事曆提醒檔</button><p class="hint">行事曆只包含通用提醒，不包含金額或發票資訊。匯入後不會隨 App 自動變更；修改或停用時，請同步調整／刪除行事曆事件。實際通知以行事曆及手機權限設定為準。</p></details>
+ <p class="hint">APP 內提醒於開啟或回到前景後檢查，未到期不跳出；若到期時 App 未開啟，會等下次開啟再檢查。提醒設定僅保存在此裝置，換手機需重新設定。</p>
+ </div><div class="panel"><h2>新手指南</h2><p class="hint">第一次使用？了解安裝、隨手記錄、紙本票據收納與 ERP 報帳的完整流程。</p><div class="row"><button type="button" id="settingsGuide" class="secondary">使用情境</button><button type="button" id="settingsInstall" class="secondary">安裝教學</button></div></div><div class="panel"><h2>常用資料</h2><p class="hint">僅保存在本裝置；不會同步至其他手機。</p><form id="settingsForm"><label for="projectSettings">專案清單（每行一筆，代號｜名稱）</label><textarea id="projectSettings" rows="4" placeholder="00000000｜非專案費用報銷"></textarea><label for="siteSettings">常用案場（每行一筆）</label><textarea id="siteSettings" rows="3"></textarea><label for="workSettings">常用工作內容（每行一筆）</label><textarea id="workSettings" rows="3"></textarea><button>儲存常用資料</button></form></div><div class="panel"><h2>自訂費用類別</h2><p class="hint">ERP 類別請以公司實際設定為準。原有內建類別保留。</p><form id="categoryForm"><div class="fields"><div><label for="customCode">費用類別代號 *</label><input id="customCode" required></div><div><label for="customName">類別名稱 *</label><input id="customName" required></div><div><label for="customAccount">會計科目</label><input id="customAccount"></div><div><label for="customReceiptType">預設憑證類別</label><select id="customReceiptType"><option value="">未指定</option><option value="1">1 發票</option><option value="2">2 憑證</option><option value="3">3 收據</option><option value="4">4 無憑證</option></select></div></div><button>新增類別</button></form><div id="customList"></div></div><div class="panel"><h2>本機備份</h2><p>完整 JSON 備份包含費用、照片、行程與常用資料。請儲存至安全位置；CSV 不含照片，不能取代備份。</p><div class="stack"><button id="backupBtn">下載完整備份</button><label class="file-button">匯入 JSON 備份（合併，不覆蓋）<input type="file" id="restoreFile" accept=".json,application/json"></label></div><p class="hint" id="storageInfo"></p></div><div class="panel"><h2>關於 App</h2><p>V2.0.6 測試版 · 個人本機 PWA</p><p class="hint">資料不會自動上傳，也不會自動送進 ERP。清除網站資料、系統回收儲存空間或更換裝置可能造成遺失。請定期備份。</p><button class="secondary" id="updateBtn">檢查 App 更新</button><p id="updateInfo" class="hint"></p><p class="about-signature">工程二課 @tabby cat</p></div></section>
 </main>
 <nav class="bottom-nav" aria-label="主要導覽"><button data-nav="home" class="active"><span>⌂</span>總覽</button><button data-nav="trips"><span>▤</span>行程</button><button id="navAdd" class="nav-add"><span>＋</span>新增</button><button data-nav="records"><span>☷</span>明細</button><button data-nav="settings"><span>⚙</span>設定</button></nav>
 <div id="toast" role="status" aria-live="polite" hidden></div>
 <dialog id="scanDialog"><div class="dialog-head"><h2>掃描電子發票</h2><button id="closeScan" class="secondary">關閉</button></div><p class="hint">請對準發票左側 QR Code。辨識後可確認並修正欄位。</p><video id="scanVideo" playsinline muted hidden></video><div class="scan-placeholder" id="scanPlaceholder">▣<small>相機掃描</small></div><div id="scannerStatus" role="status" class="notice">可啟動相機，或從照片辨識。</div><div class="stack"><button id="startCamera">啟動相機</button><label class="file-button">拍照辨識<input id="scanCapture" type="file" accept="image/*" capture="environment"></label><label class="file-button">從照片辨識<input id="scanFile" type="file" accept="image/*"></label></div><div id="scanResult" hidden><h3>辨識結果</h3><dl id="scanValues"></dl><button id="applyScan">帶入資料</button></div><p class="hint">一般紙本、手寫收據或非標準 QR Code 請手動輸入。本版不含 OCR。</p></dialog>
 <dialog id="detailDialog"><div class="dialog-head"><h2>報帳詳細資料</h2><button id="closeDetail" class="secondary">關閉</button></div><div id="detailContent"></div></dialog>
+<dialog id="reminderDialog" aria-labelledby="reminderDialogTitle"><div class="reminder-dialog-head"><img src="./icons/icon-192.png" alt=""><div><p class="eyebrow">ㄚ貓報帳</p><h2 id="reminderDialogTitle">該整理報帳囉！</h2></div></div>
+ <p>記得將尚未輸入 ERP 的費用及憑證整理完成。</p>
+ <div class="reminder-popup-summary"><span id="reminderPopupMonth"></span><strong id="reminderPopupAmount"></strong><p id="reminderPopupCount"></p><p class="hint" id="reminderPopupOlder" hidden></p></div>
+ <div class="stack"><button type="button" id="reminderPopupViewMonth">查看本月待輸入</button><button type="button" class="secondary" id="reminderPopupViewAll">查看全部待輸入</button><button type="button" class="text-button" id="reminderDismiss">下次再提醒</button></div><p class="hint">依 App 內的 ERP 輸入狀態統計，不代表公司已核銷或付款。</p></dialog>
+<dialog id="guideDialog" aria-labelledby="guideTitle">
+  <div class="guide-shell">
+    <div class="guide-top">
+      <div class="guide-brand"><img src="./icons/icon-192.png" alt=""><div><b>ㄚ貓報帳</b><small id="guideEyebrow">新手指南</small></div></div>
+      <button type="button" id="guideClose" class="guide-close" aria-label="關閉新手指南">✕</button>
+    </div>
+    <div class="guide-scroll" id="guideScroll">
+      <section id="guideInstall" class="guide-screen" hidden>
+        <div class="guide-intro">
+          <h2 id="guideTitle" tabindex="-1">把 ㄚ貓報帳 加到手機桌面</h2>
+          <p>下次外勤拿到發票，只要點開 App 就能快速記錄，不必再尋找網址。</p>
+          <div class="guide-home-preview" aria-label="加入主畫面後的 App 圖示示意">
+            <div class="guide-app-tile"><img src="./icons/icon-192.png" alt="ㄚ貓報帳灰色虎斑貓圖示"><b>ㄚ貓報帳</b></div>
+            <div><strong>像 App 一樣開啟</strong><span>手機本機儲存 · 支援離線記錄</span></div>
+          </div>
+        </div>
+        <p id="guideInstalled" class="guide-info" hidden>目前已在獨立 App 模式中，不需要重複安裝。</p>
+        <div id="guideBrowserTip" class="guide-info" hidden>目前可能在通訊軟體內建瀏覽器，請使用選單改以 Safari（iPhone）或 Chrome（Android）開啟此連結，再依下方步驟安裝。</div>
+        <div class="guide-platforms" role="group" aria-label="選擇手機系統">
+          <button type="button" data-guide-platform="ios" aria-pressed="false">iPhone / iPad</button>
+          <button type="button" data-guide-platform="android" aria-pressed="false">Android</button>
+        </div>
+        <div id="guideIOS" class="guide-platform-panel" hidden>
+          <ol class="guide-steps">
+            <li><span class="guide-step-symbol" aria-hidden="true">↗</span><div><b>在 Safari 開啟此網頁</b><p>點分享按鈕；部分版本需先開頁面選單。</p></div></li>
+            <li><span class="guide-step-symbol" aria-hidden="true">⊞</span><div><b>找「加入主畫面」</b><p>往下滑選單；找不到時可查看「編輯動作」。</p></div></li>
+            <li><span class="guide-step-symbol" aria-hidden="true">✓</span><div><b>確認名稱並加入</b><p>若出現「打開為網頁 App」，請開啟，再點「加入」。</p></div></li>
+            <li><span class="guide-step-symbol" aria-hidden="true">⌂</span><div><b>回到手機主畫面</b><p>點灰色虎斑貓圖示開啟。舊用戶請勿因更新圖示而刪除既有 App。</p></div></li>
+          </ol>
+        </div>
+        <div id="guideAndroid" class="guide-platform-panel" hidden>
+          <ol class="guide-steps">
+            <li><span class="guide-step-symbol" aria-hidden="true">⋮</span><div><b>在 Chrome 開啟此網頁</b><p>點右上角三點選單「更多」。</p></div></li>
+            <li><span class="guide-step-symbol" aria-hidden="true">⊞</span><div><b>選擇安裝網頁 App</b><p>依版本可能叫「加入主畫面」、「安裝應用程式」或「安裝並建立捷徑」。</p></div></li>
+            <li><span class="guide-step-symbol" aria-hidden="true">✓</span><div><b>依畫面指示確認安裝</b><p>完成後從桌面或應用程式清單開啟 ㄚ貓報帳。</p></div></li>
+          </ol>
+          <button type="button" id="guideNativeInstall" class="guide-native" hidden>立即安裝 App</button>
+          <p class="guide-info" id="guideInstallStatus" role="status" hidden></p>
+        </div>
+        <p class="guide-small">首次安裝及離線快取需連網。建議安裝後再建立正式紀錄；不同裝置與瀏覽器的資料不會自動合併。</p>
+      </section>
+      <section id="guideIntro" class="guide-screen" hidden>
+        <div class="guide-intro">
+          <h2 id="guideIntroTitle" tabindex="-1">報帳時，還記得這張發票是為了什麼嗎？</h2>
+          <p>是否曾經忙完一整個月，才發現手上的發票不知道是哪一天、哪個案場或哪個專案產生的？</p>
+        </div>
+        <img class="guide-illustration" src="./guide-receipts.webp" width="900" height="600" alt="灰色虎斑貓看著桌上散落的發票與計算機，一時想不起費用的用途">
+        <div class="guide-scenario">
+          <div class="guide-scenario-title"><b>把回憶的工作留在當下</b><span>外勤情境示意</span></div>
+          <div class="guide-story"><span aria-hidden="true">01</span><div><b>到案場執行工作</b><small>建立出差行程：日期、案場、專案與工作內容。</small></div></div>
+          <div class="guide-story"><span aria-hidden="true">02</span><div><b>費用產生時隨手記</b><small>拿到停車費、交通費或餐費等憑證，就在當下或當天記下原因。</small></div></div>
+          <div class="guide-story"><span aria-hidden="true">03</span><div><b>回公司時不必重新回想</b><small>依日期、專案、費用與 ERP 輸入狀態查詢整理。</small></div></div>
+        </div>
+        <div class="guide-example">
+          <div class="guide-example-head"><b>一筆費用，附上完整脈絡</b><small>虛構範例</small></div>
+          <div class="guide-example-record">
+            <div><b>停車費</b><small>12/25 · A 案場 · 設備現勘</small><small>專案：設備改善計畫</small></div><strong>NT$80</strong>
+          </div>
+          <div class="guide-example-bottom"><span class="guide-tag pending">待輸入 ERP</span><span>憑證照片已保存</span></div>
+        </div>
+        <p class="guide-small">以下情境及金額僅供操作說明，不會新增到你的報帳紀錄。</p>
+      </section>
+      <section id="guideWorkflow" class="guide-screen" hidden>
+        <div class="guide-intro">
+          <h2 id="guideWorkflowTitle" tabindex="-1">外勤先記錄，報帳時再進 ERP</h2>
+          <p>ㄚ貓報帳是個人費用紀錄與報銷輔助工具，不取代公司的 ERP 或核銷流程。</p>
+        </div>
+        <img class="guide-illustration" src="./guide-scan.webp" width="900" height="600" alt="灰色虎斑貓拿手機掃描發票 QR Code，旁邊放著計算機">
+        <div class="guide-flow">
+          <div><span class="guide-step-symbol" aria-hidden="true">▣</span><div><b>掃描或手動新增</b><p>電子發票左側 QR Code 可帶入發票號碼、賣方統編、日期和金額；請核對，並補上行程、案場與用途。非適用 QR 的票據可手動輸入及拍照。</p></div></div>
+          <div><span class="guide-step-symbol" aria-hidden="true">☷</span><div><b>整理待輸入與已輸入</b><p>在明細依日期、專案關鍵字及 ERP 狀態篩選，確認筆數與費用合計。ERP 單據建立後，再手動標為「已輸入」。</p></div></div>
+          <div><span class="guide-step-symbol" aria-hidden="true">⇩</span><div><b>匯出 Excel 相容 CSV</b><p>把目前篩選結果匯出，在 Excel 核對欄位後複製相關日期、發票號碼、統編、金額與備註至 ERP，減少重複輸入。不是直接上傳至 ERP。</p></div></div>
+        </div>
+        <div class="guide-example">
+          <div class="guide-example-head"><b>今天累計費用 NT$260</b><small>虛構範例</small></div>
+          <div class="guide-summary-grid">
+            <div><span>待輸入 ERP · 1 筆</span><b>NT$180</b></div>
+            <div><span>已輸入 ERP · 1 筆</span><b>NT$80</b></div>
+          </div>
+          <p class="guide-small">「已輸入」只代表你手動記錄已完成 ERP 輸入，並非主管審核通過或已收到款項。</p>
+        </div>
+        <div class="guide-info"><b>資料保存在自己的裝置</b><p>不用登入公司 VPN 或 ERP 即可記錄；請定期在設定下載完整 JSON 備份。清除網站資料或更換手機可能造成資料遺失，CSV 不包含照片。</p></div>
+      </section>
+      <section id="guideOrganizer" class="guide-screen" hidden>
+        <div class="guide-intro">
+          <h2 id="guideOrganizerTitle" tabindex="-1">紙本收納 × 數位紀錄</h2>
+          <p>建議搭配發票收納本、票據夾或透明分隔袋使用。讓手機記錄費用脈絡，收納本保存紙本原始憑證。</p>
+        </div>
+        <img class="guide-illustration" src="./guide-organizer.webp" width="900" height="600" alt="灰色虎斑貓將紙本發票放進有透明內頁的票據收納本，手機放在一旁">
+        <div class="guide-flow">
+          <div><span class="guide-step-symbol" aria-hidden="true">▣</span><div><b>當下掃描或拍照，記進 App</b><p>核對日期、金額、發票號碼，補上專案、案場及費用用途。</p></div></div>
+          <div><span class="guide-step-symbol" aria-hidden="true">▤</span><div><b>原始票據放進收納本</b><p>依日期或專案分類；若有需要，可在收納本分頁與 App 備註標上相同的自訂編號，方便對照。</p></div></div>
+          <div><span class="guide-step-symbol" aria-hidden="true">✓</span><div><b>回公司時一起核對</b><p>打開待輸入 ERP 紀錄，依日期或編號找出紙本票據，搭配匯出的報表輸入 ERP。輸入完成後再更新 App 狀態。</p></div></div>
+        </div>
+        <div class="guide-example">
+          <div class="guide-example-head"><b>手機與票據收納本互相對照</b><small>虛構範例</small></div>
+          <div class="guide-example-record"><div><b>12/25 · A 案場停車費</b><small>App 備註：票據 A-03</small><small>收納本分頁：A-03</small></div><strong>NT$80</strong></div>
+          <div class="guide-example-bottom"><span class="guide-tag pending">待輸入 ERP</span><span>照片與紙本皆可對照</span></div>
+        </div>
+        <p class="guide-info"><b>請妥善保存紙本原始憑證。</b> App 的照片及數位紀錄用於整理與核對，不能保證替代公司要求的原始憑證。收納本為選用，不需購買指定產品。</p>
+      </section>
+    </div>
+    <div class="guide-footer">
+      <div class="guide-footer-note" id="guideFooterNote" aria-live="polite"></div>
+      <div class="guide-footer-actions">
+        <button type="button" id="guideBack" class="secondary">返回</button>
+        <button type="button" id="guideNext">了解使用方式</button>
+      </div>
+      <button type="button" class="text-button guide-skip" id="guideSkip">稍後再看</button>
+    </div>
+  </div>
+</dialog>
+
 <script src="./libs/jsQR.js"></script>
 <script src="./db.js"></script>
 <script src="./v2-core.js"></script>
+<script src="./reminder.js"></script>
 <script src="./v2-app.js"></script>
 </body></html>
